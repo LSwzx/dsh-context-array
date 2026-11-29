@@ -11,6 +11,8 @@ M3 中央记忆管理员 + 异步队列、M4 留言箱/多空间/侧边栏面板
 端到端验收与 Token 收益见 [`docs/E2E-REPORT.md`](docs/E2E-REPORT.md)。
 真实对话（4 个全新会话 + 5 轮自然语言）验收见 [`docs/E2E-REAL-REPORT.md`](docs/E2E-REAL-REPORT.md)，
 可用 `tools/e2e-real.mjs`（由管理员工具 `e2e_run` 驱动）重跑。
+从 billion-context / dsh-cross-session / shared-memory / seekmemory / soul-md 等插件过渡的兼容方案见
+[`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md)。
 记忆管理员的角色提示与修订说明见 [`docs/MEMORY-MANAGER-PROMPT.md`](docs/MEMORY-MANAGER-PROMPT.md)。
 管理员拒稿原因固定为六值枚举，`memory_queue_settle` 在服务端同样校验；简报为单行 `[Summary]` 格式。
 
