@@ -259,7 +259,7 @@ function adminStateFrom({ sessions, db, config }) {
  *           events?: object | null, persona?: object | null }} input
  * @returns {() => void} disposer
  */
-export function registerContextArrayApi({ ctx, db, config, warn, events = null, persona = null, inboxTracker = null, updateChecker = null, onAdminClaimed = null }) {
+export function registerContextArrayApi({ ctx, db, config, warn, events = null, persona = null, inboxTracker = null, updateChecker = null, compat = null, onAdminClaimed = null }) {
   const route = {
     kind: 'prefix',
     path: API_PREFIX,
@@ -331,6 +331,38 @@ export function registerContextArrayApi({ ctx, db, config, warn, events = null, 
           if (!updateChecker) return json(res, 503, { error: 'update-checker-unavailable' })
           const version = typeof body.version === 'string' && body.version !== '' ? body.version : undefined
           return json(res, 200, await updateChecker.install(version))
+        }
+        if (method === 'GET' && path === '/compat') {
+          if (!compat) {
+            return json(res, 200, {
+              checkedAt: new Date().toISOString(),
+              conflicts: [],
+              hard: 0,
+              warn: 0,
+              unavailable: true,
+              note: '兼容检测不可用（插件管理器未就绪）；本插件不会自动关闭任何插件。',
+            })
+          }
+          const report = await compat.scan()
+          try {
+            events?.append({
+              type: 'compat/checked',
+              at: report.checkedAt,
+              plugins: report.plugins.length,
+              hard: report.hard,
+              warn: report.warn,
+            })
+            if (report.hard > 0) {
+              events?.append({
+                type: 'compat/conflict-detected',
+                at: report.checkedAt,
+                ids: report.conflicts.filter((item) => item.severity === 'hard').map((item) => item.id),
+              })
+            }
+          } catch {
+            // Observability only.
+          }
+          return json(res, 200, report)
         }
         if (method === 'GET' && path === '/health') {
           return json(res, 200, { ok: true, spaces: listSpacesDetailed(db).length, queue: queueStats(db) })

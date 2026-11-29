@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "durationInFrames": 150,
+  "shots": [
+    {
+      "id": "shot-1",
+      "file": "scene-0.tsx",
+      "startFrame": 0,
+      "durationFrames": 150
+    }
+  ],
+  "style": {
+    "slug": "01-flat-vector",
+    "name": "扁平矢量·一点成城",
+    "commit": "49052d80bfaf9fa8412cc9710530e5e95a3b8d8c",
+    "palette": {
+      "page": "#2B2BFF",
+      "surface": "#3B3BFF",
+      "field": "#4D4DFF",
+      "text": "#FFF6E9",
+      "muted": "#A3A3FF",
+      "accent": "#FF5A4E",
+      "border": "#1F1FCC"
+    },
+    "fonts": {
+      "display": "\"Fredoka\",\"Resource Han Rounded\",\"Noto Sans SC\",sans-serif",
+      "text": "\"Resource Han Rounded\",\"Noto Sans SC\",sans-serif",
+      "mono": "\"JetBrains Mono\",monospace"
+    },
+    "rhythm": {
+      "bpm": 120,
+      "fps": 30,
+      "duration": 10,
+      "aspect": "16:9",
+      "cutFrames": 15
+    },
+    "signature": [
+      "全片零渐变零阴影零描边，只有 #2B2BFF 底上五档纯色块",
+      "每次落地竖向压到 60%、横向撑到 136%，2–6 帧内回弹",
+      "入场一律「预备 4 帧—冲出 4 帧—回弹 8 帧」，过冲 1.56",
+      "9 栋楼以底边为锚错峰 3 帧升起，顶盖再延 2 帧",
+      "推镜 30 倍穿进 64×36 px 的窗，窗内是同一套矢量语言"
+    ],
+    "engine": "canvas2d",
+    "engines": [
+      "canvas2d"
+    ],
+    "engineNote": "纯 Canvas2D 逐帧绘制：色块、图标、网点都在 2D 画布里画，没有 DOM 合成。",
+    "engineFiles": [
+      "demos/01-flat-vector/index.html"
+    ],
+    "motion": {
+      "motionBlur": {
+        "samples": 1,
+        "shutter": 0.5
+      },
+      "transitions": "wipe",
+      "impact": false,
+      "camera": true,
+      "grain": null,
+      "secondary": [
+        "steam",
+        "pulse",
+        "bounce"
+      ],
+      "feather": false,
+      "files": [
+        "demos/01-flat-vector/index.html"
+      ]
+    }
+  }
+}

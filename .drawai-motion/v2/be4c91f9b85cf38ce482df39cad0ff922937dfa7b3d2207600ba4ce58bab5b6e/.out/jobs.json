@@ -1,0 +1,24 @@
+[
+  {
+    "id": "job-mx05tykx-4",
+    "kind": "pilot",
+    "dir": "D:\\dshprogram\\dsh-context-array\\.drawai-motion\\v2\\be4c91f9b85cf38ce482df39cad0ff922937dfa7b3d2207600ba4ce58bab5b6e",
+    "nodeId": "n5",
+    "status": "done",
+    "phase": "done",
+    "progress": 1,
+    "createdAt": "2026-11-28T08:40:23.121Z",
+    "endedAt": "2026-11-28T08:40:41.181Z",
+    "output": "D:\\dshprogram\\dsh-context-array\\.drawai-motion\\v2\\be4c91f9b85cf38ce482df39cad0ff922937dfa7b3d2207600ba4ce58bab5b6e\\.out\\pilot.mp4",
+    "error": null,
+    "message": "",
+    "frames": null,
+    "mix": null,
+    "mixError": null,
+    "browser": {
+      "executable": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "version": "Chrome/158.0.8127.88",
+      "downloaded": false
+    }
+  }
+]

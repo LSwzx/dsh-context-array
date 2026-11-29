@@ -53,6 +53,7 @@ import { createContextCompactTool } from './src/compact-tool.js'
 import { createMemoryTools } from './src/memory-tools.js'
 import { createInboxTracker } from './src/inbox-tracker.js'
 import { createUpdateChecker } from './src/update.js'
+import { createCompatDetector } from './src/compat.js'
 import { registerContextArrayApi } from './src/http-api.js'
 
 export const name = 'dsh-context-array'
@@ -186,6 +187,14 @@ export function apply(ctx, rawConfig = {}) {
   // schedules checks. A local (path) install is never auto-updated: the registry update
   // path only exists for registry copies.
   const updateChecker = createUpdateChecker({ ctx, config, events, warn: warn('update') })
+  // Read-only compatibility scan against the surrounding plugin stack. The detector
+  // never disables or reconfigures another plugin; the panel only shows manual advice.
+  const compatDetector = createCompatDetector({
+    ctx,
+    config,
+    warn: warn('compat'),
+    budgetPath: config.usageLogPath,
+  })
   if (config.updateCheck && config.updatePolicy !== 'off') {
     let interval = null
     const startDelay = setTimeout(() => {
@@ -217,6 +226,7 @@ export function apply(ctx, rawConfig = {}) {
       events,
       inboxTracker,
       updateChecker,
+      compat: compatDetector,
       onAdminClaimed: (sessionId) => {
         try {
           registerAdminSection(ctx.get?.('agents')?.get?.(sessionId))

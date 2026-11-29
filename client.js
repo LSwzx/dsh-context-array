@@ -297,6 +297,7 @@ window.__ModuleLoader__.load({
       const [overview, setOverview] = React.useState(null);
       const [overviewError, setOverviewError] = React.useState('');
       const [update, setUpdate] = React.useState(null);
+      const [compat, setCompat] = React.useState(null);
       const [updateBusy, setUpdateBusy] = React.useState(false);
       const [status, setStatus] = React.useState({ kind: 'ok', text: '' });
       const [busy, setBusy] = React.useState(false);
@@ -330,7 +331,18 @@ window.__ModuleLoader__.load({
         call('/update?check=1')
           .then((status) => setUpdate(status))
           .catch(() => {});
+        call('/compat')
+          .then((report) => setCompat(report))
+          .catch(() => {});
       }, []);
+
+      async function refreshCompat() {
+        try {
+          setCompat(await call('/compat'));
+        } catch (error) {
+          note('兼容检测失败：' + error.message, 'error');
+        }
+      }
 
       async function copy(kind, text) {
         try {
@@ -440,6 +452,60 @@ window.__ModuleLoader__.load({
                   (update.source === 'registry' ? 'npm registry' : update.source || '本地安装') +
                   '。更新由 DSH 插件管理器执行，完成后可能需要刷新页面。',
               ),
+            )
+          : null,
+        compat
+          ? h(
+              'div',
+              { className: 'ca-card', style: { margin: '10px 14px 0' } },
+              h(
+                'div',
+                { className: 'ca-card-head' },
+                h('span', { className: 'ca-name' }, '兼容性检查'),
+                h('button', { className: 'ca-btn', disabled: busy, onClick: refreshCompat }, '重新检测'),
+              ),
+              compat.conflicts.length === 0
+                ? h('div', { className: 'ca-hint' }, '未发现需要处理的插件冲突。')
+                : h(
+                    React.Fragment,
+                    null,
+                    h(
+                      'div',
+                      { className: 'ca-hint' },
+                      '发现 ' + (compat.hard || 0) + ' 项必须处理、' + (compat.warn || 0) +
+                        ' 项建议处理；本插件只提示，不会自动关闭任何插件。',
+                    ),
+                    compat.conflicts.map((item) =>
+                      h(
+                        'div',
+                        { className: 'ca-row', style: { alignItems: 'flex-start' }, key: item.id },
+                        h(
+                          'span',
+                          {
+                            className:
+                              'ca-badge ' +
+                              (item.severity === 'hard' ? 'is-error' : item.severity === 'warn' ? 'is-warn' : 'is-neutral'),
+                          },
+                          item.severity === 'hard' ? '必须处理' : item.severity === 'warn' ? '建议处理' : '提示',
+                        ),
+                        h(
+                          'div',
+                          { style: { flex: 1 } },
+                          h('div', { className: 'ca-content' }, item.plugin + ' · ' + item.message),
+                          h('div', { className: 'ca-hint' }, '手动操作：' + item.action),
+                        ),
+                      ),
+                    ),
+                  ),
+              compat.promptBudget
+                ? h(
+                    'div',
+                    { className: 'ca-hint' },
+                    '上轮提示词：system ' + compat.promptBudget.systemTokens + ' tok · prefix ' +
+                      compat.promptBudget.prefixTokens + ' tok' +
+                      (compat.promptBudget.prefixHit ? '（前缀命中）' : ''),
+                  )
+                : null,
             )
           : null,
         overviewError

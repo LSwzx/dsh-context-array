@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "durationInFrames": 150,
+  "shots": [
+    {
+      "id": "shot-1",
+      "file": "scene-0.tsx",
+      "startFrame": 0,
+      "durationFrames": 150
+    }
+  ],
+  "style": {
+    "slug": "12-aurora-glass",
+    "name": "弥散渐变·玻璃拟态",
+    "commit": "49052d80bfaf9fa8412cc9710530e5e95a3b8d8c",
+    "palette": {
+      "page": "#040312",
+      "surface": "#171043",
+      "field": "#0B0726",
+      "text": "#FFFFFF",
+      "muted": "#8C8CFF",
+      "accent": "#7050FF",
+      "border": "#FFFFFF"
+    },
+    "fonts": {
+      "display": "\"Sora\",\"HarmonyOS Sans SC\",\"Noto Sans SC\",sans-serif",
+      "text": "\"Inter\",\"HarmonyOS Sans SC\",\"Noto Sans SC\",sans-serif",
+      "mono": "\"JetBrains Mono\",monospace"
+    },
+    "rhythm": {
+      "bpm": 80,
+      "fps": 30,
+      "duration": 10,
+      "aspect": "16:9",
+      "cutFrames": 22
+    },
+    "signature": [
+      "底色 #040312，亮部全靠加色色斑，没有提亮的灰",
+      "7 块无边色斑，24–40s 闭环漂移，强度 0.32–1.15",
+      "玻璃 = 30px backdrop 模糊 + 7% 白 + 1px 白内描边 + 13px 近边折射",
+      "80BPM，最短动作 0.75s，没有 120ms 以下的跳变",
+      "文字只做 opacity + 8px 上浮，从不缩放旋转"
+    ],
+    "engine": "webgl2",
+    "engines": [
+      "webgl2"
+    ],
+    "engineNote": "原生 WebGL2 极光 shader（preserveDrawingBuffer），弥散光晕是片元着色器算出来的。",
+    "engineFiles": [
+      "demos/12-aurora-glass/main.js"
+    ],
+    "motion": {
+      "motionBlur": {
+        "samples": 1,
+        "shutter": 0.5
+      },
+      "transitions": "cut",
+      "impact": false,
+      "camera": true,
+      "grain": {
+        "size": null
+      },
+      "secondary": [
+        "ripple",
+        "bounce"
+      ],
+      "feather": false,
+      "files": [
+        "demos/12-aurora-glass/main.js",
+        "demos/12-aurora-glass/shaders.js"
+      ]
+    }
+  }
+}

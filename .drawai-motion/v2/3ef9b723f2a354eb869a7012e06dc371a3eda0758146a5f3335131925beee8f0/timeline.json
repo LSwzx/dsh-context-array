@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "durationInFrames": 150,
+  "shots": [
+    {
+      "id": "shot-1",
+      "file": "scene-0.tsx",
+      "startFrame": 0,
+      "durationFrames": 150
+    }
+  ],
+  "style": {
+    "slug": "08-morph",
+    "name": "一形万象·形变",
+    "commit": "49052d80bfaf9fa8412cc9710530e5e95a3b8d8c",
+    "palette": {
+      "page": "#F4EEE3",
+      "surface": "#E7E1D7",
+      "field": "#DED8CF",
+      "text": "#16151B",
+      "muted": "#908C89",
+      "accent": "#FF4F2B",
+      "border": "#D0CBC3"
+    },
+    "fonts": {
+      "display": "\"Outfit\",\"HarmonyOS Sans SC\",\"Noto Sans SC\",sans-serif",
+      "text": "\"HarmonyOS Sans SC\",\"Noto Sans SC\",sans-serif",
+      "mono": "\"IBM Plex Mono\",\"JetBrains Mono\",monospace"
+    },
+    "rhythm": {
+      "bpm": 150,
+      "fps": 30,
+      "duration": 10,
+      "aspect": "16:9",
+      "cutFrames": 25
+    },
+    "signature": [
+      "单形：永远一个实心剪影，无描边、无渐变、无阴影",
+      "变形靠等点数重采样（body 240 / 洞 72）+ 逐点 lerp，不是交叉淡化",
+      "中介形必过圆或胶囊（P.Ca/Cb）",
+      "每次落地压扁回弹：A·sin(2πτ/0.28)·e^(-7.5τ)，从落地前 2 帧起算",
+      "终场落在丝网印质感：纸纹 + 每帧偏移的 512² 颗粒 + 暗角"
+    ],
+    "engine": "canvas2d",
+    "engines": [
+      "canvas2d"
+    ],
+    "engineNote": "Canvas2D 路径重采样：等点数轮廓逐点 lerp，中点必经圆形；变形是几何计算，不是形状补间滤镜。",
+    "engineFiles": [
+      "demos/08-morph/index.html"
+    ],
+    "motion": {
+      "motionBlur": {
+        "samples": 4,
+        "shutter": 0.5
+      },
+      "transitions": "wipe",
+      "impact": true,
+      "camera": true,
+      "grain": {
+        "size": 256
+      },
+      "secondary": [
+        "steam",
+        "flap",
+        "heartbeat",
+        "pulse",
+        "smear",
+        "trail",
+        "ripple"
+      ],
+      "feather": true,
+      "files": [
+        "demos/08-morph/index.html"
+      ]
+    }
+  }
+}

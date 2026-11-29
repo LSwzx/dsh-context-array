@@ -1,0 +1,47 @@
+{
+  "status": "render-checks-passed",
+  "visualReview": "manual-required",
+  "audio": "silent",
+  "frames": [
+    {
+      "shotId": "shot-1",
+      "frame": 37,
+      "filename": "shot-1-37.png",
+      "fraction": 0.25,
+      "sha256": "e25796fdf834ef68b5655a7a46fe6aec87d3e77cffedb2116aa48ada7ee9387b"
+    },
+    {
+      "shotId": "shot-1",
+      "frame": 105,
+      "filename": "shot-1-105.png",
+      "fraction": 0.7,
+      "sha256": "35a046cb37631f0d4c96b1fc98798e5324fefe2f7801b67bb577ce2bcb8832ea"
+    }
+  ],
+  "warnings": [
+    "色彩标签只写了 colorspace：要 primaries/trc 齐全（严格 QC）请用 render.scale=2，那一趟重编码会一并补齐"
+  ],
+  "browser": {
+    "executable": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "version": "Chrome/158.0.8127.88",
+    "downloaded": false
+  },
+  "render": {
+    "codec": "h264",
+    "crf": 14,
+    "preset": "slow",
+    "pixelFormat": "yuv420p",
+    "colorSpace": "bt709",
+    "scale": 1,
+    "concurrency": 2,
+    "audioBitrate": "320k",
+    "sampleRate": 48000,
+    "timeoutMs": 1800000,
+    "samples": 1,
+    "shutter": 0.5,
+    "estimatedCost": 1,
+    "pixels": 2073600,
+    "warnings": []
+  },
+  "colorTags": "仅 colorspace=bt709（primaries/trc 为 unknown；母版级标签请设 render.scale=2）"
+}

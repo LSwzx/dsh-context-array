@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (2026-11-29)
+
+- 新增插件兼容检测（只读，不自动关闭任何插件）：扫描已安装的 billion-context /
+  dsh-cross-session / dsh-soul-md / dsh-shared-memory / dsh-seekmemory / dsh-memewiki /
+  dsh-context / dsh-xingxi，按 hard / warn / info 给出冲突说明与手动处理建议。
+- `GET /compat` 返回冲突列表、检测时间与上轮提示词预算；事件 `compat/checked`、
+  `compat/conflict-detected`。
+- 面板新增「兼容性检查」卡片：显示必须处理 / 建议处理 / 提示三类条目与手动操作文案，
+  无任何"一键关闭"动作。
+- 自身不会被误判为 dsh-context 仪表盘（按包名精确匹配）。
+- 单测 236 项（新增兼容规则、关闭插件忽略、提示词预算、API 用例）。
+
 ## 1.1.1 (2026-11-28)
 
 - 新增一次性「设为记忆管理员」向导：面板空间页在选择一个已存在的主会话后，写入 `role=admin` 绑定；

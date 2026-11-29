@@ -30,6 +30,7 @@ function fixture(t, services = {}, extra = {}) {
     config,
     warn: () => {},
     updateChecker: extra.updateChecker,
+    compat: extra.compat,
     onAdminClaimed: extra.onAdminClaimed,
     persona: {
       mode: 'observe',
@@ -620,4 +621,20 @@ test('a deployment-configured admin keeps the claim entry closed', async (t) => 
     body: { sessionId: 's-main' },
   })
   assert.equal(claimed.status, 409)
+})
+
+test('the compat endpoint reports detected conflicts without acting on them', async (t) => {
+  const report = {
+    checkedAt: '2026-11-29T00:00:00Z',
+    conflicts: [{ id: 'compaction-provider', severity: 'hard', plugin: 'billion-context' }],
+    hard: 1,
+    warn: 0,
+    note: '只检测，不自动关闭',
+  }
+  const { route } = fixture(t, {}, { compat: { scan: async () => report } })
+  const response = await request(route, { path: '/api/context-array/compat' })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.hard, 1)
+  assert.equal(response.json.conflicts[0].id, 'compaction-provider')
+  assert.match(response.json.note, /不自动关闭/)
 })

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "job-mx05kvts-1",
+    "kind": "pilot",
+    "dir": "D:\\dshprogram\\dsh-context-array\\.drawai-motion\\v2\\3ef9b723f2a354eb869a7012e06dc371a3eda0758146a5f3335131925beee8f0",
+    "nodeId": "n1",
+    "status": "failed",
+    "phase": "failed",
+    "progress": 0.1,
+    "createdAt": "2026-11-28T08:33:19.648Z",
+    "endedAt": "2026-11-28T08:33:22.492Z",
+    "output": null,
+    "error": "The \"durationInFrames\" of the <Composition /> was evaluated to be 150, but frame range 0-150 is not inbetween 0-149",
+    "message": ""
+  },
+  {
+    "id": "job-mx05mb3j-2",
+    "kind": "pilot",
+    "dir": "D:\\dshprogram\\dsh-context-array\\.drawai-motion\\v2\\3ef9b723f2a354eb869a7012e06dc371a3eda0758146a5f3335131925beee8f0",
+    "nodeId": "n1",
+    "status": "done",
+    "phase": "done",
+    "progress": 1,
+    "createdAt": "2026-11-28T08:34:26.095Z",
+    "endedAt": "2026-11-28T08:34:47.610Z",
+    "output": "D:\\dshprogram\\dsh-context-array\\.drawai-motion\\v2\\3ef9b723f2a354eb869a7012e06dc371a3eda0758146a5f3335131925beee8f0\\.out\\pilot.mp4",
+    "error": null,
+    "message": "",
+    "frames": null,
+    "mix": null,
+    "mixError": null,
+    "browser": {
+      "executable": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "version": "Chrome/158.0.8127.88",
+      "downloaded": false
+    }
+  }
+]

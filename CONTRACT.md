@@ -346,6 +346,8 @@ with `sessionTitle.get()` as the live fallback), `POST /spaces/create|/spaces/up
 `POST /admin/claim { sessionId }` (one-time onboarding; 409 `ADMIN_ALREADY_EXISTS` once an admin exists;
 404 `SESSION_NOT_FOUND` for subagent/unknown sessions; writes one `role='admin'` binding to the default space),
 `GET /queue/stats` (`GROUP BY status` counters),
+`GET /compat` (read-only compatibility scan: installed plugins, conflicts with severity
+hard/warn/info, manual `action`, prompt budget from the last usage row; never mutates plugins),
 `GET /memories?spaceId=&dimension=&limit=&offset=` (returns `{ memories, total, limit, offset, dimension }`),
 `POST /memories/delete` (always `403 MEMORY_READ_ONLY`: the UI is read-only for memory),
 `POST /bind|/unbind`,

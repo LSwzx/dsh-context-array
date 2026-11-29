@@ -189,7 +189,7 @@ compactionMode: off
 | 压缩退出 | ✅ `compactionMode: off` | `auto` 自动让位 |
 | 人格实时 | ✅ | `personaFile` |
 | 留言箱 | ✅ | `inboxTools` 开关 |
-| 冲突检测 | ❌ | `GET /compat` + 面板卡片 + 事件 |
+| 冲突检测 | ✅ 1.2.0（`GET /compat` + 面板卡片 + 事件） | 规则表随生态更新 |
 | 记忆导入/导出 | 手动脚本 | `import-external.mjs` / `export-markdown.mjs` |
 | 档案只读索引 | ❌ | 目录索引 + 摘要截断 |
 | shared-memory 只读接入 | ❌ | `memorySources` |
