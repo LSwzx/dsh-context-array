@@ -40,8 +40,9 @@
 |---|---|---|---|
 | dsh-cross-session | 0.1.0 | 定向投话 + 叫醒 | 与 inbox 重复 |
 | dsh-shared-memory | 0.1.0 | 单向广播 | 不同语义，可保留 |
-| coopanion-connector-dsh | 0.2.26 | 桌宠 loopback WebSocket | 独立出口，保留 |
 | 通联 inbox | 1.1.1 | 定向投递 + 唤醒 + 限流/跳数/去重 | 定向消息唯一通道 |
+
+> coopanion-connector-dsh（桌宠）不在本方案考虑范围。
 
 ## 2. 核心决策（按"省 token 优先"定）
 
@@ -54,7 +55,7 @@
 | 通联自身检索 | **按需 `memory_search`**，不做每轮自动注入 | 不产生隐藏的每轮开销 |
 | 人格 | 只留一处：`personaFile` 读 soul-md 卡，关 soul-md 注入 | 去掉重复的整卡 |
 | 定向消息 | 只走 inbox | 不重复计费、不重复唤醒 |
-| 广播 / 桌宠 / xingxi | 保持原样 | 广播不占提示词；其余只读 |
+| 广播 / xingxi | 保持原样 | 广播不占提示词；只读可视化无冲突 |
 | memewiki | 留在术语层，不并入五维；token 紧时可改成按需工具 | 通联不复制 |
 
 ## 3. 插件冲突检测（新增功能）
@@ -157,7 +158,7 @@ compactionMode: off
 2. 最近发生：导入 shared-memory 当前内容 → 关它的每轮注入（广播可留）；
 3. 索引：导入 seekmemory → 停后台抽取；
 4. 档案：配置只读目录，只建索引；检索只回摘要 + 路径；
-5. memewiki / xingxi / 桌宠：不动。
+5. memewiki / xingxi：不动。
 
 **C 收敛**：外部记忆插件停止注入，通联成为新记忆唯一写路径。
 
@@ -177,7 +178,7 @@ compactionMode: off
 5. seekmemory：导入 → 停后台抽取；
 6. 档案目录：配置只读索引（索引功能上线前用 grep）；
 7. cross-session：drain 后由用户停用，定向消息改用 inbox；
-8. 广播、桌宠、xingxi、memewiki：不动；
+8. 广播、xingxi、memewiki：不动；
 9. 并行 1–2 天；
 10. 需要压缩时，用户手动关 billion-context 后再开通联 `fold`。
 
