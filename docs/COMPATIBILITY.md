@@ -1,19 +1,17 @@
-# 与现有插件生态的兼容与迁移方案
+# 与现有插件生态的兼容、冲突检测与迁移方案
 
-> 状态：方案文档（2026-11-29 修订）。只描述迁移路径与规划，**不包含代码改动**。
-> 目标：让已经养了一段时间、装了一堆插件的用户，把压缩、记忆、人格、跨会话通信平滑过渡到
-> `dsh-context-array`（通联），而不是"装上去就打架"。
+> 状态：方案文档（2026-11-29 修订）。本文只描述策略与规划，**不包含代码改动**。
+> 两条不可动摇的原则：
+> **1. 省 token 优先**；**2. 记忆不能由人直接修改**（1、2 冲突时以 1 为先）。
+> 另：**插件不自动删/停任何插件**，只检测、提示用户自己关。
 
 ## 0. 先纠正一处过时信息
 
-排查里说"人格冻结、改人设要开新会话"是 **1.1.0 之前**的行为。当前版本（1.1.1）：
+"人格冻结、改人设要开新会话"是 **1.1.0 之前**的行为。当前 1.1.1：
 
-- 人格按**对话**保存（`session_persona_profile`），另有全局默认 `persona_profile`；
-- 提示词段用 **text provider 每轮实时读取**，不冻结快照；
-- 面板「人格」页可任选对话修改，**下一轮生效**。
-
-所以"改卡即生效"可以保留。另外通联本身有前缀命中指标（`usage.jsonl` 的
-`prefixHit` / `prefixTokens` / `prefixHitTokens`），只是尚未在面板展示。
+- 人格按**对话**保存，全局有一份默认；
+- 提示词段每轮实时读取，**不冻结**；面板改完下一轮生效；
+- 通联有前缀命中指标（`usage.jsonl` 的 `prefixHit` / `prefixTokens` / `prefixHitTokens`），尚未在面板展示。
 
 ## 1. 冲突全景（含版本与真实角色）
 
@@ -22,179 +20,190 @@
 | 插件 | 版本 | 角色 | 与通联的关系 |
 |---|---|---|---|
 | billion-context | 0.1.216 | 真正折叠历史，占用 `ctx.compaction` | **硬冲突**，只能有一个主 |
-| dsh-context | 0.82.1 | 仪表盘/命令，不参与压缩 | 可以共存 |
-| 通联 | 1.1.1 | `compactionMode: fold` 时也注册 `ctx.compaction` | 默认会撞 |
+| dsh-context | 0.82.1 | 仪表盘/命令，不参与压缩 | 可共存 |
+| 通联 | 1.1.1 | `fold` 时也注册 `ctx.compaction` | 默认会撞 |
 
 ### 1.2 记忆与人格
 
 | 插件 | 版本 | 真实角色 |
 |---|---|---|
-| dsh-shared-memory | 0.1.0 | 每轮注入的"最近发生"，同时承担单向广播 |
-| dsh-seekmemory | 0.0.1 | 后台从对话抽条目进 `memory.db`，是索引不是正本 |
+| dsh-shared-memory | 0.1.0 | 每轮注入的"最近发生"，兼单向广播 |
+| dsh-seekmemory | 0.0.1 | 后台从对话抽条目进 `memory.db`（索引，不是正本） |
 | dsh-soul-md | 0.11.0 | 人设卡（硬事实）+ 长期记忆，整卡注入 |
-| dsh-xingxi | 0.3.7 | 把档案画成星图，只读可视化 |
-| dsh-memewiki | 0.1.20 | 梗词库，也会往上下文塞东西（术语层，不是记忆） |
+| dsh-xingxi | 0.3.7 | 把档案画成星图，只读 |
+| dsh-memewiki | 0.1.20 | 梗词库，也会往上下文塞东西（术语层） |
 | 通联 | 1.1.1 | SQLite 五维 + 空间隔离 + 混合检索 + 面板 |
 
 ### 1.3 跨会话通信
 
 | 插件 | 版本 | 通道 | 与通联的关系 |
 |---|---|---|---|
-| dsh-cross-session | 0.1.0 | 定向投话 + 叫醒 | 与通联 `inbox_send` 功能重复 |
-| dsh-shared-memory | 0.1.0 | 单向广播，谁都能读 | 不同语义，可保留 |
-| coopanion-connector-dsh | 0.2.26 | 通往桌宠的 loopback WebSocket | 第三个出口，与通联无关，保留但避免重复投递 |
-| 通联 inbox | 1.1.1 | 定向投递 + 唤醒 + 限流/跳数/去重 | 建议作为定向消息的唯一通道 |
+| dsh-cross-session | 0.1.0 | 定向投话 + 叫醒 | 与 inbox 重复 |
+| dsh-shared-memory | 0.1.0 | 单向广播 | 不同语义，可保留 |
+| coopanion-connector-dsh | 0.2.26 | 桌宠 loopback WebSocket | 独立出口，保留 |
+| 通联 inbox | 1.1.1 | 定向投递 + 唤醒 + 限流/跳数/去重 | 定向消息唯一通道 |
 
-## 2. 基础判断：不是"一个功能四份实现"，而是"角色重叠"
+## 2. 核心决策（按"省 token 优先"定）
 
-排查里那句"四个都长着记忆的脸，但正本只有一个"是对的。领域正本应按角色划分：
-
-| 领域 | 正本 | 说明 |
+| 决策点 | 选择 | token 账 |
 |---|---|---|
-| 人设 / 硬事实 | soul-md 卡片 | 人格与不变的事实 |
-| 最近发生 | shared-memory | 近期事件、口头近况 |
-| 档案（日记、原话） | F 盘文本 | 只读、可 grep、可备份 |
-| 后台索引 | seekmemory `memory.db` | 可从档案重建，不是必须保护的正本 |
-| 梗词 / 术语 | memewiki | 语言层，不参与五维记忆 |
-| 可视化 | xingxi | 只读，不写任何数据 |
-| 定向消息 | cross-session → 通联 inbox | 二选一 |
-| 广播 | shared-memory | 与定向消息分开 |
-| 桌宠连接 | coopanion | 外部出口，不属于记忆 |
+| 压缩 | 过渡期通联 `off`，billion-context 继续折叠 | 保留折叠省下的历史 token |
+| shared-memory | **一次性导入后关闭每轮注入** | 每轮省掉这段注入 |
+| seekmemory | 导入后**关闭后台抽取** | 省掉抽取调用与后续重复条目 |
+| 档案（日记/原话） | **只建索引**，正文不复制；检索只回 ≤300 字摘要 + 路径 | 不把长文喂给模型 |
+| 通联自身检索 | **按需 `memory_search`**，不做每轮自动注入 | 不产生隐藏的每轮开销 |
+| 人格 | 只留一处：`personaFile` 读 soul-md 卡，关 soul-md 注入 | 去掉重复的整卡 |
+| 定向消息 | 只走 inbox | 不重复计费、不重复唤醒 |
+| 广播 / 桌宠 / xingxi | 保持原样 | 广播不占提示词；其余只读 |
+| memewiki | 留在术语层，不并入五维；token 紧时可改成按需工具 | 通联不复制 |
 
-**通联的定位（关键）**：
+## 3. 插件冲突检测（新增功能）
 
-> 通联不是"第五套记忆"，而是 **统一的检索/索引层 + 新结构化记忆的唯一写路径**。
-> 已有领域正本继续留在原处：人设卡还是卡、档案还是 F 盘文本、广播还是广播；
-> 通联负责把它们"查得到、按空间隔开、有面板可审计"，并把新产生的结构化记忆收进一个地方。
+### 3.1 原则
 
-结论：**不做全量复制导入，只做"按角色接入"**。复制四份是当前的问题，复制成五份不是解法。
+- **只检测、提示、记录**，不自动禁用、不自动删除、不改别人的配置；
+- 用户看到提示后自己决定关哪个；
+- 检测结果进入面板与 `events.jsonl`，便于回查。
 
-## 3. 压缩：过渡期让通联退出
+### 3.2 检测内容
 
-通联的 `fold` 会注册 `ctx.compaction`；billion-context 也占这个位置，只能二选一。
+| 检测项 | 数据来源 | 级别 |
+|---|---|---|
+| 压缩提供者冲突 | 已安装插件清单（billion-context 等）+ 本插件 `compactionMode` | hard |
+| 定向消息通道重复 | 已安装的 cross-session / 工具注册表里有 `sessions_send` | hard |
+| 人格注入重复 | 已安装 soul-md 且其注入开启（清单/配置可见时） | hard |
+| 记忆角色重叠 | shared-memory / seekmemory / soul-md / memewiki 的注入开启 | warn |
+| 提示词体积 | 上一轮 `systemTokens` / `prefixTokens` 与本插件段的占比 | info |
+| 只读可视化 | xingxi | 无冲突（仅列出） |
 
-**过渡期（推荐）**：
+### 3.3 输出
+
+`GET /compat`（规划）：
+
+```json
+{
+  "checkedAt": "2026-11-29T...",
+  "conflicts": [
+    {
+      "id": "compaction-provider",
+      "area": "compaction",
+      "plugin": "billion-context",
+      "version": "0.1.216",
+      "severity": "hard",
+      "message": "billion-context 与本插件都想接管 ctx.compaction",
+      "action": "二选一：保留 billion-context 时把本插件 compactionMode 设为 off；或先关 billion-context 再开 fold"
+    }
+  ],
+  "promptBudget": { "systemTokens": 0, "pluginShare": 0 },
+  "note": "本插件不会自动关闭任何插件"
+}
+```
+
+- 事件：`compat/checked`、`compat/conflict-detected`；
+- 面板：顶部「兼容性」卡片，逐条列出冲突与**手动操作建议**，不提供"一键关闭"；
+- 触发：插件激活时检测一次、打开面板时再检测（只读，成本很低）。
+
+### 3.4 不做什么
+
+- 不读取/修改其他插件的配置；
+- 不通过工具调用去禁用别人；
+- 不把"建议"做成自动动作。
+
+## 4. 压缩
+
+过渡期：
 
 ```yaml
-# cordis.patch.yml
 compactionMode: off
 ```
 
-- billion-context 继续折叠；
-- dsh-context 继续做仪表盘（它不占压缩位置）；
-- 通联的 L1/L3/L4、检索、留言箱、面板、人格全部照常；
-- 暂时失去通联的 85% 自动折叠与压力告警。
+- billion-context 继续折叠；dsh-context 继续做仪表盘；
+- 通联的记忆 / 人格 / 面板 / 留言箱全部照常；
+- 面板的兼容卡片提示："检测到 billion-context，本插件压缩已让位；如需切换，先手动关闭对方再开 fold"。
 
-**切换时机**：先关 billion-context 的压缩 → 通联改 `fold` → 重载 → 在 `events.jsonl`
-确认没有 `compaction/provider-conflict`。
+切换时由用户手动：关 billion-context → 通联 `fold` → 重载 → 确认无 `compaction/provider-conflict`。
 
-**规划**：`compactionMode: auto` 启动时探测 `ctx.compaction`，被占用就自动退到 `observe`；
-面板显示"当前压缩提供者：通联 / 外部 / 无"。
-
-## 4. 跨会话通信：定向、广播、桌宠三条线分开
-
-| 通道 | 语义 | 保留策略 |
-|---|---|---|
-| 通联 inbox | 1:1 定向，可唤醒，有限流/冷却/跳数/去重 | **定向消息的唯一通道** |
-| dsh-cross-session | 1:1 定向 | 停用；把待发消息处理完 |
-| dsh-shared-memory | 1:N 广播，不针对某个会话 | 可保留，不并入 inbox |
-| coopanion-connector-dsh | 桌宠 loopback | 保留；不要再把同一条消息同时发给桌宠和 inbox |
-
-规则：
-
-1. 定向消息只走一条：`inbox_send`（需要立即行动再加 `wake: true`）；
-2. 广播继续用 shared-memory，不试图把广播塞进 1:1 inbox；
-3. 桌宠是独立出口，发完 inbox 不必再发一份给桌宠；
-4. 迁移时先 drain cross-session 的待发消息，再停用它。
-
-**规划**：`inboxTools: false`（保留面板与库、不注册工具）、外部待发队列导入适配、
-`GET /compat` 显示"当前消息通道"。
+规划：`compactionMode: auto` 探测到外部占用即自动退到 `observe`（不自动关别人）。
 
 ## 5. 记忆：按角色接入，不做第五份
 
-### 5.1 各来源怎么接
+### 5.1 正本归属
 
-| 来源 | 正本 | 通联怎么接 | 是否复制 |
+| 领域 | 正本 | 通联接法 | 是否复制 |
 |---|---|---|---|
-| soul-md 人设卡 | 卡片文本 | `personaFile` 直接读卡（规划中）；或一次性导入人格 | 不复制正文（读文件） |
-| shared-memory 最近发生 | shared-memory 文件/行 | 读只读源，检索时并入 `recent`；迁移后关闭它的每轮注入 | 可选导入历史，之后只读 |
-| 档案（日记/原话） | F 盘文本 | 建**索引**（source_path + 摘要 + 向量），正文仍在原文件 | 不复制正文 |
-| seekmemory | `memory.db`（索引） | 一次性导入已抽取条目，或作为只读检索源 | 可导入；它不是正本 |
-| xingxi | 只读可视化 | 无动作 | — |
-| memewiki | 梗词库 | 不纳入五维记忆；保留其术语注入，避免和 L1/L3 重复 | 不复制 |
+| 人设/硬事实 | soul-md 卡 | 读卡（`personaFile`） | 不复制 |
+| 最近发生 | shared-memory | 导入一次后只读；关闭每轮注入 | 历史导入一次 |
+| 档案 | F 盘文本 | 只建索引（`source_path` + 摘要 + 向量） | 不复制正文 |
+| 后台索引 | seekmemory `memory.db` | 导入后停抽取 | 可导入 |
+| 梗词 | memewiki | 不纳入五维 | 不复制 |
+| 可视化 | xingxi | 无动作 | — |
 
-### 5.2 三阶段过渡
+通联的定位：**统一检索/索引层 + 新结构化记忆的唯一写路径**，不是第五套正本。
 
-**阶段 A：共存（零迁移）**
+### 5.2 人类不能直接改记忆
 
-- 通联 `compactionMode: off`；先只管理**新产生**的记忆；
-- 旧插件照旧工作，不导入、不修改任何外部文件；
-- 面板能看到通联自己的记忆，外部记忆暂不出现。
+- 面板保持只读：没有编辑/删除入口，`POST /memories/delete` 恒 `403`；
+- 导入是一次性迁移动作，条目带 `source` / `import_hash` / `imported_at`，导入后仍不可手改；
+- Markdown 导出只是**只读备份**，不提供"改导出再导回"的通路；
+- 档案源文件人类当然可以改，但它是"档案正本"，不是通联的记忆库；通联只重建索引。
 
-**阶段 B：按角色接入**
+### 5.3 三阶段
 
-1. 人格：配置 `personaFile` 指向 soul-md 卡片，关闭 soul-md 的注入；
-2. 最近发生：把 shared-memory 的当前内容一次导入 `recent`，然后关闭它的每轮注入（广播保留）；
-3. 索引：把 seekmemory 已抽取条目导入（带 `source` 溯源），之后可停掉后台抽取；
-4. 档案：配置档案目录为只读源，通联只建索引，检索结果带 `source_path`，点开回到原文件；
-5. memewiki / xingxi / 桌宠：保持原状。
+**A 共存**：只接新记忆，不导入、不动外部文件。
 
-**阶段 C：收敛**
+**B 按角色接**：
 
-- 外部记忆插件转为只读或停用注入，通联成为新结构化记忆的唯一写路径；
-- 需要"文本可读可改"时用 Markdown 导出（规划中）；
-- 需要 grep 时直接 grep 导出目录或原档案。
+1. 人格：`personaFile` 读 soul-md 卡，关 soul-md 注入；
+2. 最近发生：导入 shared-memory 当前内容 → 关它的每轮注入（广播可留）；
+3. 索引：导入 seekmemory → 停后台抽取；
+4. 档案：配置只读目录，只建索引；检索只回摘要 + 路径；
+5. memewiki / xingxi / 桌宠：不动。
 
-### 5.3 去重与冲突
+**C 收敛**：外部记忆插件停止注入，通联成为新记忆唯一写路径。
 
-- 导入条目带 `source`、`source_id`、`import_hash`、`imported_at`；
-- 内容哈希去重；语义近似只标记"疑似重复"，不自动删除；
-- 同一属性冲突时走取代链（`supersedesId`），旧版本只在面板可见；
-- 只读档案源的索引会随文件 mtime/hash 更新，正文永远不复制。
+## 6. 人格
 
-## 6. 人格：只保留一个注入源
+- 只保留一个注入源：`personaFile` 读 soul-md 卡，关闭 soul-md 注入；
+- 或一次性导入后在面板维护；
+- 迁移后核对 `systemTokens` / `prefixTokens`，确认没有翻倍；
+- 通联人格实时生效，不需要"开新会话"。
 
-- soul-md 整卡注入 + 通联 L1/L3/L4/人格段同时开启 = 同一段身份出现两遍，长度叠加；
-- 推荐：通联 `personaFile` 读 soul-md 卡，关闭 soul-md 注入；改卡下一轮生效；
-- 或一次性导入人格后停用 soul-md 注入，在面板维护；
-- 迁移后实测 `usage.jsonl` 的 `prefixTokens` / `systemTokens`，确认没有翻倍。
-
-## 7. 推荐过渡顺序
+## 7. 迁移顺序（已定，按此执行）
 
 1. 备份：F 盘文本、`memory.db`、soul-md 卡、通联库；
-2. 装通联，`compactionMode: off`，重载，确认无 `compaction/provider-conflict`；
-3. 人格：配置 `personaFile`，关闭 soul-md 注入，验证提示词里人格只出现一次；
-4. 最近发生：导入 shared-memory 当前内容，关闭其每轮注入（广播可留）；
-5. 索引：导入 seekmemory 条目，停后台抽取（或保留只读）；
-6. 档案：配置只读档案目录（在索引功能上线前，继续用 grep）；
-7. 定向消息：drain cross-session，停用它，改用 inbox；广播与桌宠不动；
-8. 并行 1–2 天，抽查检索与面板；
-9. 需要压缩时，最后再切通联 `fold`。
+2. 装通联，`compactionMode: off`；看面板兼容卡片，**由用户手动关闭**冲突插件（通联只提示）；
+3. 人格：配 `personaFile`，关 soul-md 注入；
+4. shared-memory：导入当前内容 → 关每轮注入（广播保留）；
+5. seekmemory：导入 → 停后台抽取；
+6. 档案目录：配置只读索引（索引功能上线前用 grep）；
+7. cross-session：drain 后由用户停用，定向消息改用 inbox；
+8. 广播、桌宠、xingxi、memewiki：不动；
+9. 并行 1–2 天；
+10. 需要压缩时，用户手动关 billion-context 后再开通联 `fold`。
 
-## 8. 当前版本可用 vs 规划中
+## 8. 当前 vs 规划
 
-| 能力 | 1.1.1 | 规划（1.2.x） |
+| 能力 | 1.1.1 | 1.2.0（规划） |
 |---|---|---|
-| 压缩退出 | ✅ `compactionMode: off` | `auto` 自动避让 |
-| 人格实时生效 | ✅ | `personaFile` 读 soul-md 卡 |
-| 留言箱接管定向消息 | ✅ | `inboxTools` 开关、外部队列导入 |
-| 最近发生只读接入 | ❌ | `memorySources` 只读源 |
-| 档案索引（不复制正文） | ❌ | 档案目录索引 + `source_path` |
-| seekmemory 导入 | 手动脚本 | `tools/import-external.mjs` |
-| Markdown 导出 | ❌ | `tools/export-markdown.mjs` |
-| 兼容状态面板/接口 | ❌ | `GET /compat`、面板"兼容状态" |
+| 压缩退出 | ✅ `compactionMode: off` | `auto` 自动让位 |
+| 人格实时 | ✅ | `personaFile` |
+| 留言箱 | ✅ | `inboxTools` 开关 |
+| 冲突检测 | ❌ | `GET /compat` + 面板卡片 + 事件 |
+| 记忆导入/导出 | 手动脚本 | `import-external.mjs` / `export-markdown.mjs` |
+| 档案只读索引 | ❌ | 目录索引 + 摘要截断 |
+| shared-memory 只读接入 | ❌ | `memorySources` |
+| 提示词预算展示 | ❌ | 兼容卡片内显示 |
 
 ## 9. 不做什么
 
-- 不把通联做成第五套记忆正本；不复制档案正文、不复制梗词库；
-- 不读写对方私有数据目录；导入只读原文件；
-- 不自动删除"疑似重复"；
-- 检测到外部压缩提供者时不强行注册 `ctx.compaction`；
+- 不自动关闭/卸载/修改任何插件；
+- 不做第五套记忆正本，不复制档案正文与梗词；
+- 不让人通过面板或导出文件直接修改记忆；
 - 不同时保留两条定向消息通道，不让人格出现两处注入；
-- 不试图合并广播（shared-memory）与 1:1 inbox 的语义。
+- 不把广播（shared-memory）硬塞进 1:1 inbox。
 
-## 10. 一句话结论
+## 10. 一句话
 
-**压缩让给 billion-context；定向消息只走 inbox；记忆按角色接（人设读卡、最近发生只读、档案只索引、
-seekmemory 可导入）；人格只留一处；xingxi / memewiki / 桌宠保持原样。**
-通联做的是"统一的检索、隔离与面板"，不是第五份记忆。
+**压缩让给 billion-context；定向消息只走 inbox；记忆按角色接（人设读卡、最近发生导入一次后关注入、
+档案只索引、seekmemory 导入后停抽取）；人格只留一处；冲突只提示不代劳。**
+所有取舍先看 token 账，其次守住"记忆不可由人直接改"。
