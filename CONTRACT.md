@@ -346,6 +346,12 @@ with `sessionTitle.get()` as the live fallback), `POST /spaces/create|/spaces/up
 `POST /admin/claim { sessionId }` (one-time onboarding; 409 `ADMIN_ALREADY_EXISTS` once an admin exists;
 404 `SESSION_NOT_FOUND` for subagent/unknown sessions; writes one `role='admin'` binding to the default space),
 `GET /queue/stats` (`GROUP BY status` counters),
+`GET /export?kind=all|memories|persona&format=markdown|json&spaceId=&includeSuperseded=&sessionId=`
+(read-only export; returns `{ filename, content, format, count? }`, never writes files),
+`POST /import/preview` (body `{ kind, format, content, spaceId?, sessionId?, mode? }`; pure preview with
+accepted / duplicates / invalid counts and samples; memory import never writes the store),
+`POST /import/commit` (same body plus `confirm: true`; memory import only enqueues `memory_queue`
+proposals, persona import writes the persona profile),
 `GET /compat` (read-only compatibility scan: installed plugins, conflicts with severity
 hard/warn/info, manual `action`, prompt budget from the last usage row; never mutates plugins),
 `GET /memories?spaceId=&dimension=&limit=&offset=` (returns `{ memories, total, limit, offset, dimension }`),

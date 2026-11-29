@@ -1,4 +1,4 @@
-# dsh-context-array 产品需求与技术架构文档 (v4.9.0)
+# dsh-context-array 产品需求与技术架构文档 (v4.9.1)
 
 整合 v4.0 全部需求与 v4.1 修订清单。M0（六项前置验证，含压缩接管与折叠实现）、M1（观测/追加/静态存储）、M2（本地 embedding + 混合检索）、M3（中央记忆管理员 + 异步队列）、M4（留言箱 + 多空间 + 侧边栏 UI）均已完成并实测。实测记录：`docs/M1-RESULTS.md`（含 M0-6）、`docs/M2-RESULTS.md`、`docs/M3-RESULTS.md`、`docs/M4-RESULTS.md`；缓存收益见 `docs/CACHE-SAVINGS.md`。
 
@@ -510,6 +510,17 @@ export class MemoryManagerDB {
 - RRF 之外是否需要加权（时间新近度、维度权重）——路径权重已调为 2:1，维度/时间权重未做。
 
 ## 8. 修订记录
+
+**v4.9.0 → v4.9.1（记忆与人格一键导出/导入，2026-11-29）**
+
+- `src/export.js`：完整备份（JSON）、按空间 Markdown、人格 Markdown/JSON；导出只读，不写文件。
+- `src/importer.js`：预览 + 提交两段式；记忆导入只 enqueue 候选（绝不直接写库），人格导入可替换/
+  追加；2MB / 1000 条 / 4000 字上限、重复跳过、疑似密钥拒绝、二次确认。
+- 接口 `GET /export`、`POST /import/preview`、`POST /import/commit`；事件 `memory/import-queued`、
+  `persona/imported`；面板记忆页与人格页对应按钮。
+- 单测 249 项。
+
+**v4.8.1 → v4.9.0（插件兼容检测，2026-11-29）**
 
 **v4.8.1 → v4.9.0（插件兼容检测，2026-11-29）**
 

@@ -17,6 +17,14 @@ import { getQueueItem, listQueueItems, queueStats, QUEUE_STATUSES } from './queu
 import { listMemoryHistory } from './db-memories.js'
 import { getPersonaProfile, setPersonaProfile } from './db.js'
 import {
+  exportBundle,
+  exportMemoriesJson,
+  exportMemoriesMarkdown,
+  exportPersonaJson,
+  exportPersonaMarkdown,
+} from './export.js'
+import { commitMemories, commitPersona, previewMemories, previewPersona } from './importer.js'
+import {
   getEffectivePersona,
   getSessionPersonaProfile,
   setSessionPersonaProfile,
@@ -331,6 +339,98 @@ export function registerContextArrayApi({ ctx, db, config, warn, events = null, 
           if (!updateChecker) return json(res, 503, { error: 'update-checker-unavailable' })
           const version = typeof body.version === 'string' && body.version !== '' ? body.version : undefined
           return json(res, 200, await updateChecker.install(version))
+        }
+        if (method === 'GET' && path === '/export') {
+          const kind = url.searchParams.get('kind') || 'all'
+          const format = (url.searchParams.get('format') || 'json') === 'markdown' ? 'markdown' : 'json'
+          const sessionId = url.searchParams.get('sessionId') || ''
+          if (kind === 'all') {
+            return json(res, 200, { ok: true, ...exportBundle(db, { sessionId }) })
+          }
+          if (kind === 'persona') {
+            return json(
+              res,
+              200,
+              {
+                ok: true,
+                ...(format === 'markdown'
+                  ? exportPersonaMarkdown(db, { sessionId })
+                  : exportPersonaJson(db, { sessionId })),
+              },
+            )
+          }
+          if (kind === 'memories') {
+            const spaceId = url.searchParams.get('spaceId') || ''
+            const includeSuperseded = url.searchParams.get('includeSuperseded') === '1'
+            if (spaceId !== '' && !listSpacesDetailed(db).some((space) => space.id === spaceId)) {
+              return json(res, 404, { ok: false, error: 'SPACE_NOT_FOUND' })
+            }
+            const options = { spaceId: spaceId === '' ? null : spaceId, includeSuperseded }
+            return json(
+              res,
+              200,
+              { ok: true, ...(format === 'markdown' ? exportMemoriesMarkdown(db, options) : exportMemoriesJson(db, options)) },
+            )
+          }
+          return json(res, 400, { ok: false, error: 'INVALID_KIND' })
+        }
+        if (method === 'POST' && path === '/import/preview') {
+          const kind = String(body.kind ?? '')
+          if (kind === 'persona') {
+            return json(res, 200, previewPersona(db, {
+              content: String(body.content ?? ''),
+              sessionId: typeof body.sessionId === 'string' ? body.sessionId : '',
+              mode: body.mode === 'append' ? 'append' : 'replace',
+            }))
+          }
+          if (kind !== 'memories') return json(res, 400, { ok: false, error: 'INVALID_KIND' })
+          const spaceId = String(body.spaceId ?? config.spaceId)
+          if (!listSpacesDetailed(db).some((space) => space.id === spaceId)) {
+            return json(res, 404, { ok: false, error: 'SPACE_NOT_FOUND' })
+          }
+          return json(res, 200, previewMemories(db, {
+            content: String(body.content ?? ''),
+            format: body.format === 'json' ? 'json' : 'markdown',
+            spaceId,
+          }))
+        }
+        if (method === 'POST' && path === '/import/commit') {
+          if (body.confirm !== true) return json(res, 400, { ok: false, error: 'CONFIRM_REQUIRED' })
+          const kind = String(body.kind ?? '')
+          let result
+          if (kind === 'persona') {
+            result = commitPersona(db, {
+              content: String(body.content ?? ''),
+              sessionId: typeof body.sessionId === 'string' ? body.sessionId : '',
+              mode: body.mode === 'append' ? 'append' : 'replace',
+              confirm: true,
+            })
+          } else if (kind === 'memories') {
+            const spaceId = String(body.spaceId ?? config.spaceId)
+            if (!listSpacesDetailed(db).some((space) => space.id === spaceId)) {
+              return json(res, 404, { ok: false, error: 'SPACE_NOT_FOUND' })
+            }
+            result = commitMemories(db, {
+              content: String(body.content ?? ''),
+              format: body.format === 'json' ? 'json' : 'markdown',
+              spaceId,
+              confirm: true,
+            })
+          } else {
+            return json(res, 400, { ok: false, error: 'INVALID_KIND' })
+          }
+          try {
+            events?.append({
+              type: kind === 'persona' ? 'persona/imported' : 'memory/import-queued',
+              at: new Date().toISOString(),
+              ...(kind === 'persona'
+                ? { sessionId: result.sessionId ?? null, length: result.profile?.text?.length ?? 0 }
+                : { queued: result.queued ?? 0, deduped: result.deduped ?? 0, batchId: result.batchId ?? null }),
+            })
+          } catch {
+            // Observability only.
+          }
+          return json(res, result.ok === false ? 400 : 200, result)
         }
         if (method === 'GET' && path === '/compat') {
           if (!compat) {

@@ -1,6 +1,15 @@
 # Changelog
 
 ## 1.2.0 (2026-11-29)
+- 新增一键导出：完整备份（记忆 + 人格，JSON）、按空间导出 Markdown、人格导出 Markdown。
+- 新增导入处理（防呆）：先预览（可导入 / 重复 / 无效 / 样本），记忆导入只进入候选队列，
+  由记忆管理员审核归档，不直接写库、不删除、不覆盖；人格导入可选替换或追加，保存前必须确认。
+- 导入限制：文件 2MB、1000 条、单条 4000 字；重复跳过；疑似密钥/身份证/银行卡直接拒绝；
+  commit 必须显式 `confirm: true`。
+- 新增接口 `GET /export`、`POST /import/preview`、`POST /import/commit`；事件
+  `memory/import-queued`、`persona/imported`。
+- 面板：记忆页「导出本空间 / 一键备份（记忆+人格） / 导入记忆」，人格页「导出人格 / 导入人格」。
+- 单测 249 项。
 
 - 新增插件兼容检测（只读，不自动关闭任何插件）：扫描已安装的 billion-context /
   dsh-cross-session / dsh-soul-md / dsh-shared-memory / dsh-seekmemory / dsh-memewiki /

@@ -638,3 +638,73 @@ test('the compat endpoint reports detected conflicts without acting on them', as
   assert.equal(response.json.conflicts[0].id, 'compaction-provider')
   assert.match(response.json.note, /不自动关闭/)
 })
+
+test('export returns a downloadable bundle', async (t) => {
+  const { route } = fixture(t)
+  const response = await request(route, { path: '/api/context-array/export?kind=all' })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.ok, true)
+  assert.match(response.json.filename, /^tonglian-backup-.+\.json$/)
+  assert.ok(response.json.content.length > 0)
+})
+
+test('memory import preview and commit without writing the store', async (t) => {
+  const { route, db } = fixture(t)
+  const headers = { 'x-context-array-ui': '1' }
+  const content = '- 新的稳定事实：每周三晚上跑步'
+  const preview = await request(route, {
+    method: 'POST',
+    path: '/api/context-array/import/preview',
+    body: { kind: 'memories', format: 'markdown', content },
+    headers,
+  })
+  assert.equal(preview.status, 200)
+  assert.equal(preview.json.accepted, 1)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM memory_queue').get().n, 0)
+
+  const refused = await request(route, {
+    method: 'POST',
+    path: '/api/context-array/import/commit',
+    body: { kind: 'memories', format: 'markdown', content },
+    headers,
+  })
+  assert.equal(refused.status, 400)
+  assert.equal(refused.json.error, 'CONFIRM_REQUIRED')
+
+  const committed = await request(route, {
+    method: 'POST',
+    path: '/api/context-array/import/commit',
+    body: { kind: 'memories', format: 'markdown', content, confirm: true },
+    headers,
+  })
+  assert.equal(committed.status, 200)
+  assert.equal(committed.json.queued, 1)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM memory_queue').get().n, 1)
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM memories').get().n, 0)
+})
+
+test('persona import needs confirmation and then takes effect', async (t) => {
+  const { route } = fixture(t)
+  const headers = { 'x-context-array-ui': '1' }
+  const preview = await request(route, {
+    method: 'POST',
+    path: '/api/context-array/import/preview',
+    body: { kind: 'persona', content: '冷静、诚实、先给结论', mode: 'replace' },
+    headers,
+  })
+  assert.equal(preview.status, 200)
+  assert.equal(preview.json.kind, 'persona')
+
+  const committed = await request(route, {
+    method: 'POST',
+    path: '/api/context-array/import/commit',
+    body: { kind: 'persona', content: '冷静、诚实、先给结论', mode: 'replace', confirm: true },
+    headers,
+  })
+  assert.equal(committed.status, 200)
+  assert.equal(committed.json.ok, true)
+
+  const persona = await request(route, { path: '/api/context-array/persona' })
+  assert.equal(persona.status, 200)
+  assert.equal(persona.json.profile.text, '冷静、诚实、先给结论')
+})

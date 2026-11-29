@@ -227,6 +227,27 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // Downloads an export without any server-side write: /export returns the text, the
+    // browser saves it through a short-lived blob URL.
+    function downloadText(filename, content) {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+
+    async function readImportFile(file) {
+      if (file.size > IMPORT_MAX_BYTES) throw new Error('文件超过 2MB，请拆分后再导入');
+      return file.text();
+    }
+
     function SidebarIcon(props) {
       const size = Math.max(16, (props && props.size ? props.size : 22) - 2);
       return h(
@@ -971,6 +992,128 @@ window.__ModuleLoader__.load({
       const [history, setHistory] = React.useState(null);
       const [historyLoading, setHistoryLoading] = React.useState(false);
       const [historyError, setHistoryError] = React.useState('');
+      const [exporting, setExporting] = React.useState(false);
+      const [importPreview, setImportPreview] = React.useState(null);
+      const [importError, setImportError] = React.useState('');
+      const [importBusy, setImportBusy] = React.useState(false);
+      const importFileRef = React.useRef(null);
+
+      async function exportFile(query, label) {
+        setExporting(true);
+        try {
+          const data = await call('/export?' + query);
+          downloadText(data.filename, data.content);
+          note(label + '：' + (typeof data.count === 'number' ? data.count + ' 条记忆' : '已下载') + '（' + data.filename + '）');
+        } catch (error) {
+          note('导出失败：' + error.message, 'error');
+        } finally {
+          setExporting(false);
+        }
+      }
+
+      async function pickImportFile(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        setImportError('');
+        setImportPreview(null);
+        setImportBusy(true);
+        try {
+          const content = await readImportFile(file);
+          const format = /\.json$/i.test(file.name) ? 'json' : 'markdown';
+          const preview = await call('/import/preview', {
+            method: 'POST',
+            body: { kind: 'memories', format, content, spaceId: space.id },
+          });
+          if (preview.ok === false) throw new Error(preview.error || '预览失败');
+          setImportPreview({ ...preview, content, format });
+        } catch (error) {
+          setImportError(error.message);
+        } finally {
+          setImportBusy(false);
+        }
+      }
+
+      async function confirmImport() {
+        if (!importPreview) return;
+        setImportBusy(true);
+        try {
+          const result = await call('/import/commit', {
+            method: 'POST',
+            body: {
+              kind: 'memories',
+              format: importPreview.format,
+              content: importPreview.content,
+              spaceId: space.id,
+              confirm: true,
+            },
+          });
+          if (result.ok === false) throw new Error(result.error || '导入失败');
+          note('已加入候选队列 ' + result.queued + ' 条（重复跳过 ' + result.deduped + ' 条）；由记忆管理员审核归档');
+          setImportPreview(null);
+          await load();
+        } catch (error) {
+          setImportError(error.message);
+        } finally {
+          setImportBusy(false);
+        }
+      }
+
+      function renderImportPanel() {
+        if (importError) {
+          return h(
+            'div',
+            { className: 'ca-card', style: { margin: '10px 14px 0' } },
+            h('div', { className: 'ca-error' }, '导入失败：' + importError),
+            h('button', { className: 'ca-btn', onClick: () => setImportError('') }, '知道了'),
+          );
+        }
+        if (!importPreview) return null;
+        const samples = importPreview.samples || [];
+        return h(
+          'div',
+          { className: 'ca-card', style: { margin: '10px 14px 0' } },
+          h(
+            'div',
+            { className: 'ca-card-head' },
+            h('span', { className: 'ca-name' }, '导入预览（还没有写入）'),
+            h('button', { className: 'ca-btn', onClick: () => setImportPreview(null) }, '取消'),
+          ),
+          h(
+            'div',
+            { className: 'ca-hint' },
+            '共 ' + importPreview.total + ' 条：可导入 ' + importPreview.accepted +
+              ' 条，重复跳过 ' + importPreview.duplicates + ' 条，无效 ' + importPreview.invalid + ' 条。',
+          ),
+          importPreview.problems && importPreview.problems.length > 0
+            ? h(
+                'div',
+                { className: 'ca-hint' },
+                '被拦下的条目：' + importPreview.problems.slice(0, 5).map((problem) => '第 ' + problem.line + ' 行 ' + problem.reason).join('；'),
+              )
+            : null,
+          samples.length > 0
+            ? h(
+                'div',
+                { className: 'ca-detail' },
+                samples.map((sample, index) =>
+                  h('div', { className: 'ca-content', key: 'sample' + index }, '• [' + sample.dimension + '] ' + sample.content),
+                ),
+              )
+            : null,
+          h('div', { className: 'ca-hint' }, '⚠ ' + importPreview.notice),
+          h(
+            'div',
+            { className: 'ca-row' },
+            h(
+              'button',
+              { className: 'ca-btn', disabled: importBusy || importPreview.accepted === 0, onClick: confirmImport },
+              importBusy ? '提交中…' : '确认加入候选队列（' + importPreview.accepted + '）',
+            ),
+            h('span', { className: 'ca-hint' }, '不会直接写库，也不会删除或覆盖任何已有记忆。'),
+          ),
+        );
+      }
 
       async function loadHistory(memoryId) {
         if (!memoryId) return;
@@ -1030,6 +1173,36 @@ window.__ModuleLoader__.load({
             spaces.map((item) => h('option', { key: item.id, value: item.id }, item.name)),
           ),
           h('button', { className: 'ca-btn', disabled: busy, onClick: load }, '刷新'),
+          h(
+            'button',
+            {
+              className: 'ca-btn',
+              disabled: exporting,
+              onClick: () => exportFile('kind=memories&format=markdown&spaceId=' + encodeURIComponent(space.id), '已导出本空间'),
+            },
+            exporting ? '导出中…' : '导出本空间',
+          ),
+          h(
+            'button',
+            { className: 'ca-btn', disabled: exporting, onClick: () => exportFile('kind=all', '已导出完整备份') },
+            '一键备份（记忆+人格）',
+          ),
+          h(
+            'button',
+            {
+              className: 'ca-btn',
+              disabled: importBusy,
+              onClick: () => importFileRef.current && importFileRef.current.click(),
+            },
+            importBusy ? '读取中…' : '导入记忆',
+          ),
+          h('input', {
+            type: 'file',
+            accept: '.md,.json,text/plain,application/json',
+            ref: importFileRef,
+            style: { display: 'none' },
+            onChange: pickImportFile,
+          }),
           h('span', { className: 'ca-muted' }, dimension ? '已显示 ' + memories.length + ' / 共 ' + total + ' 条（' + (DIMENSIONS.find(([key]) => key === dimension) || [])[1] + '）' : '已显示 ' + memories.length + ' / 共 ' + total + ' 条'),
           atLimit ? h('span', { className: 'ca-badge is-warn' }, '接口最多 100 条，可能还有更多') : null,
           h('div', { className: 'ca-row' },
@@ -1038,6 +1211,7 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
+        renderImportPanel(),
         loadError
           ? h('div', { className: 'ca-detail' }, h('div', { className: 'ca-error' }, h('span', null, loadError), h('button', { className: 'ca-btn', onClick: load }, '重试')))
           : h(
@@ -1536,6 +1710,99 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = React.useState('');
       const [saving, setSaving] = React.useState(false);
       const [loadError, setLoadError] = React.useState('');
+      const [personaPreview, setPersonaPreview] = React.useState(null);
+      const [personaImportBusy, setPersonaImportBusy] = React.useState(false);
+      const [personaImportError, setPersonaImportError] = React.useState('');
+      const personaFileRef = React.useRef(null);
+
+      async function exportPersonaFile() {
+        try {
+          const query =
+            'kind=persona&format=markdown' +
+            (personaSession ? '&sessionId=' + encodeURIComponent(personaSession) : '');
+          const data = await call('/export?' + query);
+          downloadText(data.filename, data.content);
+          note('人格已导出（' + data.filename + '）');
+        } catch (error) {
+          note('导出人格失败：' + error.message, 'error');
+        }
+      }
+
+      async function pickPersonaFile(event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        setPersonaImportError('');
+        setPersonaPreview(null);
+        setPersonaImportBusy(true);
+        try {
+          const content = await readImportFile(file);
+          const preview = await call('/import/preview', {
+            method: 'POST',
+            body: { kind: 'persona', content, sessionId: personaSession, mode: 'replace' },
+          });
+          if (preview.ok === false) throw new Error(preview.error || '预览失败');
+          setPersonaPreview({ ...preview, content });
+        } catch (error) {
+          setPersonaImportError(error.message);
+        } finally {
+          setPersonaImportBusy(false);
+        }
+      }
+
+      async function confirmPersonaImport(mode) {
+        if (!personaPreview) return;
+        setPersonaImportBusy(true);
+        try {
+          const result = await call('/import/commit', {
+            method: 'POST',
+            body: { kind: 'persona', content: personaPreview.content, sessionId: personaSession, mode, confirm: true },
+          });
+          if (result.ok === false) throw new Error(result.error || '导入失败');
+          setPersonaPreview(null);
+          await load(personaSession);
+          note('人格已' + (mode === 'append' ? '追加' : '替换') + '，下一轮生效');
+        } catch (error) {
+          setPersonaImportError(error.message);
+        } finally {
+          setPersonaImportBusy(false);
+        }
+      }
+
+      function renderPersonaImportPanel() {
+        if (personaImportError) {
+          return h('div', { className: 'ca-error' }, '人格导入失败：' + personaImportError);
+        }
+        if (!personaPreview) return null;
+        return h(
+          'div',
+          { className: 'ca-detail' },
+          h('div', { className: 'ca-name' }, '人格导入预览（还没有保存）'),
+          h(
+            'div',
+            { className: 'ca-hint' },
+            '当前 ' + personaPreview.currentLength + ' 字符 → 保存后 ' + personaPreview.nextLength +
+              ' 字符；' + (personaPreview.willOverwrite ? '会覆盖当前文本。' : '当前为空，不会覆盖内容。'),
+          ),
+          h('div', { className: 'ca-content' }, personaPreview.sample),
+          h('div', { className: 'ca-hint' }, '⚠ ' + personaPreview.notice),
+          h(
+            'div',
+            { className: 'ca-row' },
+            h(
+              'button',
+              { className: 'ca-btn', disabled: personaImportBusy, onClick: () => confirmPersonaImport('replace') },
+              '替换为这份人格',
+            ),
+            h(
+              'button',
+              { className: 'ca-btn', disabled: personaImportBusy, onClick: () => confirmPersonaImport('append') },
+              '追加到当前人格',
+            ),
+            h('button', { className: 'ca-btn', onClick: () => setPersonaPreview(null) }, '取消'),
+          ),
+        );
+      }
 
       async function load(sessionId) {
         try {
@@ -1662,7 +1929,25 @@ window.__ModuleLoader__.load({
                     { className: 'ca-row' },
                     h('button', { className: 'ca-btn', disabled: busy || saving, onClick: save }, saving ? '保存中…' : '保存人格'),
                     h('button', { className: 'ca-btn', onClick: () => setDraft(String(profile.text ?? '')) }, '还原'),
+                    h('button', { className: 'ca-btn', disabled: personaImportBusy, onClick: exportPersonaFile }, '导出人格'),
+                    h(
+                      'button',
+                      {
+                        className: 'ca-btn',
+                        disabled: personaImportBusy,
+                        onClick: () => personaFileRef.current && personaFileRef.current.click(),
+                      },
+                      personaImportBusy ? '读取中…' : '导入人格',
+                    ),
+                    h('input', {
+                      type: 'file',
+                      accept: '.md,.txt,.json,text/plain,application/json',
+                      ref: personaFileRef,
+                      style: { display: 'none' },
+                      onChange: pickPersonaFile,
+                    }),
                   ),
+                  renderPersonaImportPanel(),
                 ),
                 h(
                   'div',
