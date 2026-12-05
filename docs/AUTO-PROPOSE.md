@@ -27,7 +27,7 @@
 1. 普通会话在**不显著增加 token**的前提下，把值得记的内容送进候选队列；
 2. 管理员在**队列非空时**才被触发处理，空队列不产生任何模型调用；
 3. 全程不改变"管理员唯一写入"和"人不可手改记忆"；
-4. 所有自动化默认关闭，由用户显式开启，且可随时停；
+4. 自动捕获默认开启（用户要求"装好就自动捕获"）；提示词催促与管理员自动运行默认关闭，所有开关可随时停；
 5. 全程可审计：每次自动捕获/跳过/触发都落事件。
 
 ## 3. 非目标
@@ -47,7 +47,7 @@
 | D. 会话主动叫醒管理员 | 主会话 `inbox_send(wake)` | 每次一次管理员轮次 | 低 | 低，但需知道管理员 id |
 | E. 外部定时任务 | DSH 定时任务给管理员发指令 | 同 C | 低 | 低，但依赖用户配置 |
 
-**推荐：B + C（默认关闭）。A 作为可选项，不默认开启。**
+**推荐：B + C。B 默认开启（装好即自动捕获），C 默认 30 分钟检查、仅有积压时才唤醒管理员；A 作为可选项，默认关闭。**
 
 理由：B 不产生额外模型 token，符合第一原则；C 把管理员成本限制在"确有候选"时。A 每轮都加提示词，长期成本最高，只适合"模型很听话、候选质量要求高"的用户。
 
@@ -57,19 +57,27 @@
 
 ```yaml
 # cordis.patch.yml
-autoPropose: 'off'        # off | capture | hint
+autoPropose: 'capture'    # capture（默认，装好即自动捕获）| off | hint
 autoProposeCapture:
   minChars: 8
   maxChars: 400
   cooldownMinutes: 10      # 同一会话两次自动捕获的最小间隔
   maxPerDay: 20            # 每会话每天上限
   skipCommandLike: true    # 跳过"继续/好的/处理一下队列"这类指令
-managerAutoRunMinutes: 0   # 0 = 关闭；>0 时按分钟检查 pending
+managerAutoRunMinutes: 30  # 30 分钟检查一次 pending；0 = 关闭
+managerAutoRunMaxBatch: 20 # 单次唤醒最多处理的候选数，剩余留到下一次
 ```
 
-默认全部关闭。打开 `capture` 后不改变 `memory_propose` 的显式行为，两者可并存（自动捕获会按内容哈希去重）。
+- **捕获默认开启**（用户要求"装好就自动捕获"）；`off` 可总开关关闭，`hint` 为可选的提示词模式。
+- 自动候选用 `[auto] ` 前缀写入 `raw_content`，管理员一眼能区分来源；显式 `memory_propose` 不加前缀。
+- 管理员自动运行默认 30 分钟，仅检查队列，不产生捕获动作。
 
-### 5.2 B：原始捕获
+### 5.2 B：原始捕获（实时、逐条）
+
+**触发时机**
+
+- **事件驱动，不是定时轮询**：每轮对话结束/请求发生时判断一次；
+- 因此不存在"30 分钟才捕获一轮对话"；30 分钟是管理员侧（C）的检查间隔。
 
 **数据来源**
 
@@ -90,32 +98,33 @@ managerAutoRunMinutes: 0   # 0 = 关闭；>0 时按分钟检查 pending
 
 - 复用 `enqueueProposal`，`sourceSessionId` 用真实会话 id；
 - 事件：`proposal/auto-captured`（长度、会话、原因）、`proposal/auto-skipped`（原因枚举）；
-- 队列正文前可加一行来源标记，例如 `[auto] `，方便管理员识别（是否加待定）。
+- 队列正文前加 `[auto] ` 前缀，方便管理员识别来源（已确认采用）；显式 `memory_propose` 不加前缀。
 
 **成本**
 
 - 0 次额外模型调用；只是把用户原话写进本地 SQLite；
 - 风险是噪声，由管理员拒绝（`LOW_VALUE`/`DUPLICATE`）兜底。
 
-### 5.3 C：管理员自动运行
+### 5.3 C：管理员自动运行（定时检查，批量处理）
 
-**触发**
+**触发语义**
 
-- 插件内定时器（类似现有 update check），每 `managerAutoRunMinutes` 检查一次；
-- 先查 `memory_queue`：`pending = 0` 直接退出，**不产生任何模型调用**；
-- 非空时给管理员会话投递一条系统/用户消息（"处理一下记忆队列"）并 `wake`；
-- 管理员 id 取 `adminSessionIds[0]`（或 DB 绑定），没有则记事件 `manager/auto-skip: NO_ADMIN`，不报错。
+- 每 `managerAutoRunMinutes`（默认 30）检查一次 `memory_queue`；
+- `pending = 0` 直接退出，**不产生任何模型调用**；
+- `pending > 0` 时叫醒管理员**一次**，这一轮处理**当前积压的全部候选**（默认最多 `managerAutoRunMaxBatch` 条，剩余留到下一次检查）；
+- 不是"只处理最后一条"，也不是"每 30 分钟才捕获"——捕获是实时的，30 分钟只是管理员的检查周期。
 
-**节流**
+**触发方式**
 
-- 同一时间只允许一个自动运行；
-- 管理员处理期间不重复触发；
-- 单次最多处理 N 条（由管理员自身 L3 的"一次一条"保证，不需要插件强制）。
+- 插件内定时器（类似现有 update check），先查库再决定是否唤醒；
+- 管理员 id 取 `adminSessionIds[0]`（或 DB 绑定），没有则记事件 `manager/auto-skip: NO_ADMIN`，不报错；
+- 同一时间只允许一个自动运行；管理员处理期间不重复触发。
 
 **成本**
 
 - 只有队列非空才有一次管理员轮次；空队列 0 成本；
-- 事件：`manager/auto-run`、`manager/auto-skip`（NO_ADMIN / QUEUE_EMPTY / BUSY）。
+- 单次 token 随积压条数增长，所以有 `managerAutoRunMaxBatch` 上限；
+- 事件：`manager/auto-run`（批大小）、`manager/auto-skip`（NO_ADMIN / QUEUE_EMPTY / BUSY）。
 
 ### 5.4 A：提示词催促（可选）
 
@@ -147,7 +156,7 @@ managerAutoRunMinutes: 0   # 0 = 关闭；>0 时按分钟检查 pending
 | 自动写库 | 不存在：只 enqueue，不 archive |
 | 自产自销 | 管理员会话排除在捕获之外 |
 | 定时器泄漏 | `ctx.effect` 清理；任务结束/插件卸载时停止 |
-| 默认行为变化 | 所有开关默认 off，升级不改变现有行为 |
+| 默认行为变化 | 自动捕获默认开启（用户显式要求）；其余开关默认关闭，升级不改变这些行为 |
 
 ## 7. 指标
 
@@ -162,13 +171,14 @@ managerAutoRunMinutes: 0   # 0 = 关闭；>0 时按分钟检查 pending
 2. `index.js`：`llm/stream` 或 `agent/turn-stopping` 挂载；配置解析；
 3. `src/auto-manager.js`：定时器 + `pending` 查询 + 管理员唤醒 + 节流；
 4. `http-api.js` / `client.js`：开关与只读计数；
-5. 测试：过滤规则、冷却、每日上限、空队列不触发、无管理员不报错、默认关闭；
+5. 测试：过滤规则、冷却、每日上限、空队列不触发、无管理员不报错、默认捕获开启；
 6. 文档：README、CONTRACT（事件/配置）、CHANGELOG。
 
 **前置 spike**：确认 `llm/stream` 请求里 messages 的结构，以及 `agent/turn-stopping` 是否能读到本轮用户消息；若都不行，B 退化为"提示词催促 + 模型自己调用"。
 
 ## 9. 决策记录
 
-- 默认全关：升级不改变现有行为，符合"省 token 优先"。
+- 自动捕获默认开启（用户明确要求）；提示词催促、管理员自动运行默认关闭。
+- 管理员每 30 分钟检查一次、仅在积压时唤醒，并单次限量 20 条。
 - 自动化只到队列：守住"管理员唯一写入"。
 - 先做 B+C：B 零 token，C 按需触发；A 仅作为可选项。
